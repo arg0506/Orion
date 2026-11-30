@@ -3,7 +3,8 @@
  * and cached for the life of the service worker. Nothing here runs in web pages.
  */
 import { browser } from 'wxt/browser';
-import { local, session, type Permission, type Settings } from './store';
+import { local, session, type Contact, type Permission, type Settings } from './store';
+import { removeContact, upsertContact } from './contacts';
 import { decryptSecret, encryptSecret } from './keyring/vault';
 import { deriveEvmPrivateKey, deriveSolanaSeed, deriveStellarSeed, normalizeMnemonic, seedFromMnemonic, validateMnemonic } from './keyring/derive';
 import { BUILTIN_NETWORKS, DEFAULT_ACTIVE, customEvmNetwork, type Family, type Network } from './networks';
@@ -117,7 +118,7 @@ export async function lock() {
 
 export async function resetWallet() {
   await lock();
-  await local.remove(['vault', 'permissions', 'txs', 'log', 'settings']);
+  await local.remove(['vault', 'permissions', 'txs', 'log', 'settings', 'contacts']);
 }
 
 async function touch() {
@@ -153,6 +154,24 @@ export async function revoke(origin: string, f?: Family) {
   if (!f || all[origin].families.length === 0) delete all[origin];
   await local.set('permissions', all);
   await broadcastAccounts();
+}
+
+// ── Contacts ───────────────────────────────────────────────────────────────
+
+export async function contacts(): Promise<Contact[]> {
+  return (await local.get('contacts')) ?? [];
+}
+export async function saveContact(input: { name: string; address: string; family: Family }): Promise<Contact[]> {
+  const addr = input.address.trim();
+  if (!adapterFor(input.family).isValidAddress(addr)) throw new Error('That address is not valid for this chain');
+  const next = upsertContact(await contacts(), { ...input, address: addr });
+  await local.set('contacts', next);
+  return next;
+}
+export async function deleteContact(id: string): Promise<Contact[]> {
+  const next = removeContact(await contacts(), id);
+  await local.set('contacts', next);
+  return next;
 }
 
 // ── Transactions ───────────────────────────────────────────────────────────

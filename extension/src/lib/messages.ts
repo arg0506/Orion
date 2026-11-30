@@ -1,5 +1,6 @@
 import type { Family, Network } from './networks';
 import type { TrackedTx, Speed } from './chains/types';
+import type { Contact } from './contacts';
 
 /** Error codes shared by every provider (EIP-1193 numbering, reused for Solana/Stellar). */
 export const ERR = {
@@ -86,9 +87,12 @@ export type UiMessage =
   | { type: 'ui:revoke'; origin: string }
   | { type: 'ui:log' }
   | { type: 'ui:clearLog' }
+  | { type: 'ui:contacts' }
+  | { type: 'ui:saveContact'; name: string; address: string; family: Family }
+  | { type: 'ui:deleteContact'; id: string }
   | { type: 'ui:approval:get'; id: string }
   | { type: 'ui:approval:resolve'; id: string; approved: boolean };
 
 export type UiResponse<T = any> = { ok: true; data: T } | { ok: false; error: string };
 
-export type { TrackedTx };
+export type { Contact, TrackedTx };

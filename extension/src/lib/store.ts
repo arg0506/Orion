@@ -4,6 +4,9 @@ import type { EncryptedVault } from './keyring/vault';
 import type { Family } from './networks';
 import type { TrackedTx } from './chains/types';
 import type { LogEntry } from './messages';
+import type { Contact } from './contacts';
+
+export type { Contact };
 
 export interface Settings {
   showMainnets: boolean;
@@ -24,6 +27,7 @@ interface LocalShape {
   permissions?: Record<string, Permission>;
   txs?: TrackedTx[];
   log?: LogEntry[];
+  contacts?: Contact[];
 }
 interface SessionShape {
   mnemonic?: string;

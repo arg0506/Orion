@@ -92,6 +92,12 @@ async function handleUi(msg: UiMessage): Promise<unknown> {
     case 'ui:clearLog':
       await local.set('log', []);
       return [];
+    case 'ui:contacts':
+      return W.contacts();
+    case 'ui:saveContact':
+      return W.saveContact({ name: msg.name, address: msg.address, family: msg.family });
+    case 'ui:deleteContact':
+      return W.deleteContact(msg.id);
     case 'ui:approval:get':
       return getApproval(msg.id) ?? null;
     case 'ui:approval:resolve':
