@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { Account, Keypair, Operation, TransactionBuilder, hash } from '@stellar/stellar-sdk';
-import { buildCancel, buildPayment, buildSpeedUp, REPLACE_BY_FEE_MULTIPLIER, stellarAdapter } from './stellar';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Account, Keypair, NotFoundError, Operation, TransactionBuilder, hash } from '@stellar/stellar-sdk';
+import { buildCancel, buildPayment, buildSpeedUp, horizon, REPLACE_BY_FEE_MULTIPLIER, stellarAdapter } from './stellar';
 import { deriveStellarSeed, seedFromMnemonic } from '../keyring/derive';
-import { STELLAR_TESTNET_PASSPHRASE as PASS } from '../networks';
+import { BUILTIN_NETWORKS, STELLAR_TESTNET_PASSPHRASE as PASS } from '../networks';
 
 const kp = Keypair.fromRawEd25519Seed(Buffer.from(deriveStellarSeed(seedFromMnemonic('test test test test test test test test test test test junk'), 0)));
 const dest = Keypair.random().publicKey();
@@ -52,5 +52,22 @@ describe('Stellar dapp signing', () => {
   it('signs messages per SEP-53', () => {
     const sig = Buffer.from(stellarAdapter.signMessage({ keypair: kp }, 'hello orion'), 'base64');
     expect(kp.verify(hash(Buffer.concat([Buffer.from('Stellar Signed Message:\n'), Buffer.from('hello orion')])), sig)).toBe(true);
+  });
+});
+
+describe('Stellar Horizon error handling', () => {
+  const testnet = BUILTIN_NETWORKS.find((n) => n.id === 'stellar:testnet')!;
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('treats NotFoundError without response.status as an unfunded account', async () => {
+    vi.spyOn(horizon(testnet), 'loadAccount').mockRejectedValue(new NotFoundError('Not Found', undefined as any));
+    await expect(stellarAdapter.getBalance(testnet, kp.publicKey())).resolves.toEqual({ amount: '0', exists: false });
+  });
+
+  it('rethrows actual connectivity errors instead of masking them', async () => {
+    vi.spyOn(horizon(testnet), 'loadAccount').mockRejectedValue(new Error('Failed to fetch'));
+    await expect(stellarAdapter.getBalance(testnet, kp.publicKey())).rejects.toThrow('Failed to fetch');
   });
 });

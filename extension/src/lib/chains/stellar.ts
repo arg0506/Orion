@@ -6,6 +6,7 @@ import {
   Horizon,
   Keypair,
   Memo,
+  NotFoundError,
   Operation,
   StrKey,
   Transaction,
@@ -14,6 +15,16 @@ import {
 } from '@stellar/stellar-sdk';
 import type { Network } from '../networks';
 import { type ChainAdapter, type TrackedTx, newId } from './types';
+
+function isNotFoundError(e: any): boolean {
+  return (
+    e instanceof NotFoundError ||
+    e?.name === 'NotFoundError' ||
+    e?.response?.status === 404 ||
+    e?.status === 404 ||
+    /\b404\b/.test(String(e?.message ?? ''))
+  );
+}
 
 export type StellarKeys = { keypair: Keypair };
 export const stellarKeysFromSeed = (seed32: Uint8Array): StellarKeys => ({ keypair: Keypair.fromRawEd25519Seed(Buffer.from(seed32)) });
@@ -118,7 +129,7 @@ export const stellarAdapter: ChainAdapter<StellarKeys> & {
       const native = acc.balances.find((b: any) => b.asset_type === 'native');
       return { amount: native ? String(Number(native.balance)) : '0', exists: true };
     } catch (e: any) {
-      if (e?.response?.status === 404) return { amount: '0', exists: false };
+      if (isNotFoundError(e)) return { amount: '0', exists: false };
       throw e;
     }
   },
@@ -132,7 +143,7 @@ export const stellarAdapter: ChainAdapter<StellarKeys> & {
         .loadAccount(p.to)
         .then(() => false)
         .catch((e: any) => {
-          if (e?.response?.status === 404) return true;
+          if (isNotFoundError(e)) return true;
           throw e;
         }),
     ]);
@@ -164,7 +175,7 @@ export const stellarAdapter: ChainAdapter<StellarKeys> & {
       const rec: any = await horizon(net).transactions().transaction(tx.hash).call();
       return rec.successful ? { status: 'confirmed' } : { status: 'failed', error: 'Failed on the ledger' };
     } catch (e: any) {
-      if (e?.response?.status !== 404) throw e;
+      if (!isNotFoundError(e)) throw e;
       // Not in a ledger yet. After maxTime (+ a ledger of slack) it can never be included.
       if (tx.stellar?.maxTime && Date.now() > tx.stellar.maxTime + 6_000) return { status: 'expired' };
       return { status: 'pending' };

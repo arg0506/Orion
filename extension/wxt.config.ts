@@ -4,7 +4,14 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   srcDir: '.',
-  vite: () => ({ plugins: [tailwindcss()] }),
+  vite: () => ({
+    plugins: [tailwindcss()],
+    resolve: {
+      alias: {
+        '@stellar/stellar-sdk': '@stellar/stellar-sdk/no-axios',
+      },
+    },
+  }),
   manifest: {
     name: 'Orion',
     description: 'A multi-chain wallet for developers: Ethereum & EVM, Solana and Stellar, with fast sends, cancel and speed-up.',
