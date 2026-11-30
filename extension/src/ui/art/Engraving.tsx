@@ -8,9 +8,9 @@ import { AnimatePresence, motion, useAnimationFrame, useReducedMotion } from 'mo
 import type { Family } from '../../lib/networks';
 import { FamilyLogo, NetworkLogo } from './ChainLogo';
 
-const INK = '#141414';
-export const RIGEL = '#2f6fe0';
-export const BETEL = '#e8622f';
+const INK = '#ecebe6';
+export const RIGEL = '#5c92ff';
+export const BETEL = '#f07444';
 
 function rng(seed: number) {
   return () => {
@@ -29,7 +29,7 @@ const smooth = (a: number, b: number, x: number) => {
 export type BodyKind = 'sphere' | 'crescent' | 'eclipse' | 'keyhole' | 'ringed';
 
 /** A stippled celestial body that prints itself dot by dot. */
-export function Stipple({ kind = 'sphere', size = 120, seed = 7, className, reprint = 0 }: { kind?: BodyKind; size?: number; seed?: number; className?: string; reprint?: number }) {
+export function Stipple({ kind = 'sphere', size = 120, seed = 7, color = INK, className, reprint = 0 }: { kind?: BodyKind; size?: number; seed?: number; color?: string; className?: string; reprint?: number }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const reduced = useReducedMotion();
 
@@ -90,7 +90,7 @@ export function Stipple({ kind = 'sphere', size = 120, seed = 7, className, repr
     c.height = size * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
-    ctx.fillStyle = INK;
+    ctx.fillStyle = color;
     const draw = (a: number, b: number) => {
       ctx.beginPath();
       for (let i = a; i < b; i++) {
@@ -114,9 +114,42 @@ export function Stipple({ kind = 'sphere', size = 120, seed = 7, className, repr
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [dots, size, reduced, reprint]);
+  }, [dots, size, color, reduced, reprint]);
 
   return <canvas ref={ref} className={className} style={{ width: size, height: size }} aria-hidden="true" />;
+}
+
+/** An artistic stippled planet framed by fine orbital rings and a tiny satellite. */
+export function PlanetEmblem({
+  kind = 'ringed',
+  size = 92,
+  seed = 7,
+  tone = 'auto',
+  accent = RIGEL,
+  className,
+}: {
+  kind?: BodyKind;
+  size?: number;
+  seed?: number;
+  tone?: 'auto' | 'dark' | 'light';
+  accent?: string;
+  className?: string;
+}) {
+  const stroke = tone === 'light' ? '#f4f3ef' : tone === 'dark' ? '#141414' : INK;
+  const ringOpacity = tone === 'light' ? 0.3 : 0.24;
+  return (
+    <div className={`relative grid place-items-center select-none ${className ?? ''}`} style={{ width: size, height: size }} aria-hidden="true">
+      <svg viewBox="0 0 100 100" className="absolute inset-0 w-full h-full">
+        <g transform="rotate(-18 50 50)" fill="none" stroke={stroke}>
+          <ellipse cx="50" cy="50" rx="46" ry="16" strokeWidth="0.7" strokeDasharray="1.8 2.8" opacity={ringOpacity} />
+          <ellipse cx="50" cy="50" rx="39" ry="12" strokeWidth="0.45" opacity={ringOpacity * 0.7} />
+        </g>
+        <circle cx="84" cy="36" r="2.2" fill={accent} />
+        <circle cx="20" cy="68" r="1.3" fill={stroke} opacity={ringOpacity * 1.4} />
+      </svg>
+      <Stipple kind={kind} size={Math.round(size * 0.76)} seed={seed} color={stroke} />
+    </div>
+  );
 }
 
 /** A chain's mark set in an engraved medallion: hairline rings and a graduated bezel. */
@@ -125,12 +158,12 @@ export function Medallion({ family, networkId, size = 40 }: { family: Family; ne
   return (
     <span className="relative inline-grid place-items-center shrink-0" style={{ width: size, height: size }}>
       <svg viewBox="0 0 100 100" className="absolute inset-0" aria-hidden="true">
-        <circle cx="50" cy="50" r="48" fill="#fff" stroke={INK} strokeWidth="1.6" />
-        <circle cx="50" cy="50" r="40" fill="none" stroke={INK} strokeWidth="0.8" />
+        <circle cx="50" cy="50" r="48" fill="#181b23" stroke={INK} strokeOpacity="0.45" strokeWidth="1.4" />
+        <circle cx="50" cy="50" r="40" fill="none" stroke={INK} strokeOpacity="0.25" strokeWidth="0.8" />
         {Array.from({ length: ticks }, (_, i) => {
           const a = (i / ticks) * Math.PI * 2;
           const r1 = 41.5, r2 = i % 3 === 0 ? 47 : 44.5;
-          return <line key={i} x1={50 + r1 * Math.cos(a)} y1={50 + r1 * Math.sin(a)} x2={50 + r2 * Math.cos(a)} y2={50 + r2 * Math.sin(a)} stroke={INK} strokeWidth={i % 3 === 0 ? 0.9 : 0.5} />;
+          return <line key={i} x1={50 + r1 * Math.cos(a)} y1={50 + r1 * Math.sin(a)} x2={50 + r2 * Math.cos(a)} y2={50 + r2 * Math.sin(a)} stroke={INK} strokeOpacity="0.35" strokeWidth={i % 3 === 0 ? 0.9 : 0.5} />;
         })}
       </svg>
       <span className="relative">{networkId ? <NetworkLogo networkId={networkId} family={family} size={size * 0.52} /> : <FamilyLogo family={family} size={size * 0.52} />}</span>
@@ -176,46 +209,7 @@ export function Orrery({ size = 220, families = ['evm', 'solana', 'stellar'] as 
   );
 }
 
-/** Orion as drawn in an old atlas: seven stars, hairline figure, tiny italic names. */
-const ORION_STARS: [string, number, number, number][] = [
-  ['Betelgeuse', 0.28, 0.16, 3.4],
-  ['Bellatrix', 0.72, 0.22, 2.4],
-  ['Alnitak', 0.42, 0.5, 2.2],
-  ['Alnilam', 0.5, 0.48, 2.4],
-  ['Mintaka', 0.58, 0.46, 2.1],
-  ['Saiph', 0.33, 0.84, 2.3],
-  ['Rigel', 0.74, 0.8, 3.4],
-];
-const ORION_LINES = [[0, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6], [5, 6]];
-
-export function Constellation({ size = 120, labels = true, draw = true }: { size?: number; labels?: boolean; draw?: boolean }) {
-  const reduced = useReducedMotion();
-  const P = (i: number) => [ORION_STARS[i]![1] * size, ORION_STARS[i]![2] * size] as const;
-  return (
-    <svg viewBox={`0 0 ${size} ${size}`} width={size} height={size} aria-hidden="true">
-      {ORION_LINES.map(([a, b], i) => {
-        const [x1, y1] = P(a!), [x2, y2] = P(b!);
-        return (
-          <motion.line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke={INK} strokeWidth={0.7} strokeDasharray="2 2.5"
-            initial={draw && !reduced ? { pathLength: 0, opacity: 0 } : false} animate={{ pathLength: 1, opacity: 0.7 }} transition={{ duration: 0.8, delay: 0.2 + i * 0.12 }} />
-        );
-      })}
-      {ORION_STARS.map(([name, x, y, r], i) => (
-        <g key={name}>
-          <motion.circle cx={x * size} cy={y * size} r={r * (size / 120)} fill={name === 'Betelgeuse' ? BETEL : name === 'Rigel' ? RIGEL : INK}
-            initial={!reduced ? { scale: 0 } : false} animate={{ scale: 1 }} style={{ transformBox: 'fill-box', transformOrigin: 'center' }} transition={{ delay: 0.1 + i * 0.08, type: 'spring', stiffness: 260, damping: 14 }} />
-          {labels && size >= 110 && (
-            <text x={x * size + 5} y={y * size - 4} fontFamily="Gloock, Georgia, serif" fontStyle="italic" fontSize={size / 22} fill={INK} opacity={0.6}>
-              {name}
-            </text>
-          )}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-/** A slowly turning astrolabe: graduated rings around Orion. */
+/** A slowly turning astrolabe: graduated rings around an engraved compass star. */
 export function Astrolabe({ size = 140 }: { size?: number }) {
   const reduced = useReducedMotion();
   const ring = (r: number, ticks: number, w: number) =>
@@ -227,8 +221,8 @@ export function Astrolabe({ size = 140 }: { size?: number }) {
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <motion.svg viewBox="0 0 100 100" className="absolute inset-0" animate={reduced ? undefined : { rotate: 360 }} transition={{ duration: 80, repeat: Infinity, ease: 'linear' }} aria-hidden="true">
-        <circle cx="50" cy="50" r="48" fill="#fff" stroke={INK} strokeWidth="1.2" />
-        <circle cx="50" cy="50" r="44" fill="none" stroke={INK} strokeWidth="0.5" />
+        <circle cx="50" cy="50" r="48" fill="#181b23" stroke={INK} strokeOpacity="0.45" strokeWidth="1.2" />
+        <circle cx="50" cy="50" r="44" fill="none" stroke={INK} strokeOpacity="0.25" strokeWidth="0.5" />
         {ring(48, 60, 0.8)}
       </motion.svg>
       <motion.svg viewBox="0 0 100 100" className="absolute inset-0" animate={reduced ? undefined : { rotate: -360 }} transition={{ duration: 50, repeat: Infinity, ease: 'linear' }} aria-hidden="true">
@@ -237,9 +231,10 @@ export function Astrolabe({ size = 140 }: { size?: number }) {
         <line x1="12" y1="50" x2="88" y2="50" stroke={INK} strokeWidth="0.4" />
         <line x1="50" y1="12" x2="50" y2="88" stroke={INK} strokeWidth="0.4" />
       </motion.svg>
-      <div className="absolute inset-0 grid place-items-center">
-        <Constellation size={size * 0.56} labels={false} />
-      </div>
+      <svg viewBox="0 0 100 100" className="absolute inset-0" aria-hidden="true">
+        <path d="M50 31 L53.5 46.5 L69 50 L53.5 53.5 L50 69 L46.5 53.5 L31 50 L46.5 46.5 Z" fill={INK} />
+        <circle cx="50" cy="50" r="3.2" fill={RIGEL} />
+      </svg>
     </div>
   );
 }
@@ -289,7 +284,7 @@ export function Starburst({ show, word }: { show: boolean; word?: string }) {
                     initial={reduced ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7, delay: (i % 8) * 0.03, ease: [0.22, 1, 0.36, 1] }} />
                 );
               })}
-              <circle cx="100" cy="100" r="30" fill="#f6f5f2" stroke={INK} strokeWidth="0.8" />
+              <circle cx="100" cy="100" r="30" fill="#14161c" stroke={INK} strokeOpacity="0.5" strokeWidth="0.8" />
             </svg>
             <motion.span className="relative font-serif text-[34px] italic" initial={reduced ? false : { scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 14, delay: 0.15 }}>
               {word}
@@ -303,7 +298,7 @@ export function Starburst({ show, word }: { show: boolean; word?: string }) {
 
 /** A small italic annotation with a leader line, like a label in an old atlas. */
 export function Annotation({ children, tone = 'ink' }: { children: React.ReactNode; tone?: 'ink' | 'bad' | 'accent' }) {
-  const color = tone === 'bad' ? '#d93b4b' : tone === 'accent' ? RIGEL : '#5a5955';
+  const color = tone === 'bad' ? '#f25c69' : tone === 'accent' ? RIGEL : '#a1a6b3';
   return (
     <motion.span className="inline-flex items-center gap-1.5 font-serif italic text-[12px] whitespace-nowrap" style={{ color }} initial={{ opacity: 0, x: 6 }} animate={{ opacity: 1, x: 0 }}>
       {children}

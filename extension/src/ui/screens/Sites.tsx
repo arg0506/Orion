@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Globe, Unplug } from 'lucide-react';
 import { call } from '../api';
 import { Button, FamilyTile, ago } from '../kit';
-import { Astrolabe } from '../art/Engraving';
+import { Orrery } from '../art/Engraving';
 import type { Permission } from '../../lib/store';
 
 export default function Sites() {
@@ -16,10 +16,10 @@ export default function Sites() {
       <h1 className="font-serif text-[28px] leading-none">Connected sites</h1>
       <p className="text-[12px] text-muted mt-2 leading-relaxed">Sites can see your address on the chains listed and ask you to sign. They can never sign without your approval.</p>
       {list && list.length === 0 && (
-        <div className="mt-5 rounded-[16px] border border-dashed border-line-strong pt-2 pb-6 text-center">
-          <div className="mx-auto w-fit my-3"><Astrolabe size={130} /></div>
-          <p className="font-serif text-[18px]">No sites yet</p>
-          <p className="text-[12px] text-muted mt-1">When a dapp asks to connect, it will appear here.</p>
+        <div className="mt-5 rounded-[18px] border border-white/[0.07] bg-card/85 px-5 py-6 text-center">
+          <div className="mx-auto w-fit mb-2"><Orrery size={114} families={['evm', 'solana', 'stellar']} seed={23} period={18} /></div>
+          <p className="font-serif text-[19px] leading-tight">No sites yet</p>
+          <p className="text-[12px] text-muted mt-1.5 leading-relaxed max-w-[250px] mx-auto">When a dapp asks to connect, it will appear here.</p>
         </div>
       )}
       <ul className="mt-4 space-y-2">

@@ -12,7 +12,7 @@ export default function Unlock({ onDone, compact = false }: { onDone: (v: Wallet
   const [shake, setShake] = useState(0);
   return (
     <form
-      className={`relative isolate flex flex-col items-center text-center px-6 ${compact ? 'py-6' : 'h-full pt-8 dots'}`}
+      className={`relative isolate flex flex-col items-center justify-center text-center px-6 ${compact ? 'py-6' : 'h-full pb-8 dots'}`}
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
@@ -27,18 +27,21 @@ export default function Unlock({ onDone, compact = false }: { onDone: (v: Wallet
         }
       }}
     >
-      <Stipple kind={error ? 'eclipse' : 'keyhole'} size={compact ? 96 : 170} seed={4} />
-      {error && <div className="-mt-2 mb-1"><Annotation tone="bad">fig. — locked</Annotation></div>}
-      <h1 className={`font-serif ${compact ? 'text-[26px] mt-2' : 'text-[36px] mt-2'} leading-none`}>
-        <SplitWords text="Welcome back" delay={0.2} />
+      <div className="relative grid place-items-center">
+        <div className="absolute w-32 h-32 rounded-full bg-rigel/[0.06] blur-xl pointer-events-none" />
+        <Stipple kind={error ? 'eclipse' : 'keyhole'} size={compact ? 92 : 148} seed={4} />
+      </div>
+      {error && <div className="-mt-1 mb-1"><Annotation tone="bad">fig. — locked</Annotation></div>}
+      <h1 className={`font-serif ${compact ? 'text-[26px] mt-2' : 'text-[34px] mt-2'} leading-none`}>
+        <SplitWords text="Welcome back" delay={0.15} />
       </h1>
-      <Rise delay={0.4} className="w-full">
-        <p className="text-[13px] text-muted mt-2">Unlock to continue.</p>
-        <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : undefined} transition={{ duration: 0.35 }} className="mt-6 text-left space-y-2">
+      <Rise delay={0.3} className="w-full max-w-[320px]">
+        <p className="text-[13px] text-muted mt-2">Enter your password to unlock Orion.</p>
+        <motion.div key={shake} animate={shake ? { x: [0, -8, 8, -5, 5, 0] } : undefined} transition={{ duration: 0.35 }} className="mt-5 text-left space-y-2">
           <input type="password" autoFocus placeholder="Password" className={inputCls(!!error)} value={pw} onChange={(e) => setPw(e.target.value)} />
           <ErrorText>{error}</ErrorText>
         </motion.div>
-        <Button type="submit" variant="primary" size="lg" className="w-full mt-4" loading={busy} disabled={!pw}>
+        <Button type="submit" variant="primary" size="lg" className="w-full mt-3.5" loading={busy} disabled={!pw}>
           Unlock
         </Button>
       </Rise>

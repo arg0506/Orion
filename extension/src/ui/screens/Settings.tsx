@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Eye, Lock, Trash2 } from 'lucide-react';
 import { call } from '../api';
 import { Button, Card, ErrorText, inputCls } from '../kit';
-import { Constellation } from '../art/Engraving';
+import { PlanetEmblem } from '../art/Engraving';
 import type { WalletView } from '../../lib/messages';
 
 export default function Settings({ view, setView }: { view: WalletView; setView: (v: WalletView) => void }) {
@@ -20,7 +20,7 @@ export default function Settings({ view, setView }: { view: WalletView; setView:
             <span className="block text-[14px]">Show mainnets</span>
             <span className="block text-[12px] text-subtle">Off by default so you never sign real-money transactions by accident.</span>
           </span>
-          <input type="checkbox" className="w-5 h-5 accent-[#141414]" checked={view.showMainnets} onChange={async (e) => setView(await call({ type: 'ui:settings', showMainnets: e.target.checked }))} />
+          <input type="checkbox" className="w-5 h-5 accent-rigel" checked={view.showMainnets} onChange={async (e) => setView(await call({ type: 'ui:settings', showMainnets: e.target.checked }))} />
         </label>
         <label className="flex items-center justify-between gap-4 p-4">
           <span>
@@ -74,8 +74,8 @@ export default function Settings({ view, setView }: { view: WalletView; setView:
         </Button>
       </div>
       {confirmReset && <p className="text-[12px] text-bad leading-snug">This erases Orion from this browser. You can only get your funds back with your recovery phrase.</p>}
-      <div className="flex flex-col items-center pt-2">
-        <Constellation size={84} labels={false} />
+      <div className="flex flex-col items-center gap-1 pt-2 pb-1">
+        <PlanetEmblem kind="ringed" size={46} seed={7} />
         <p className="text-[11px] text-subtle text-center">Orion v0.1 · account #0 on every chain</p>
       </div>
     </div>

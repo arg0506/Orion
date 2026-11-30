@@ -4,7 +4,7 @@ import { ArrowLeft, Eye, EyeOff, KeyRound, Plus } from 'lucide-react';
 import { generateMnemonic, validateMnemonic } from '../../lib/keyring/derive';
 import { call } from '../api';
 import { Button, ErrorText, Field, OrionMark, Rise, SplitWords, inputCls, ease } from '../kit';
-import { Astrolabe, Constellation, Orrery, Stipple, type BodyKind } from '../art/Engraving';
+import { Astrolabe, Orrery, Stipple, type BodyKind } from '../art/Engraving';
 import type { WalletView } from '../../lib/messages';
 
 type Step = 'welcome' | 'show' | 'verify' | 'password' | 'import';
@@ -59,7 +59,7 @@ function Header({ onBack, title, sub, art }: { onBack?: () => void; title: strin
         </motion.div>
       )}
       {onBack && (
-        <button onClick={onBack} className="mb-3 -ml-1.5 p-1.5 rounded-lg text-muted hover:text-ink hover:bg-black/[0.04]" aria-label="Back">
+        <button onClick={onBack} className="mb-3 -ml-1.5 p-1.5 rounded-lg text-muted hover:text-ink hover:bg-white/[0.07] cursor-pointer" aria-label="Back">
           <ArrowLeft size={18} />
         </button>
       )}
@@ -73,19 +73,19 @@ function Header({ onBack, title, sub, art }: { onBack?: () => void; title: strin
 
 function Welcome({ onCreate, onImport }: { onCreate: () => void; onImport: () => void }) {
   return (
-    <div className="flex-1 flex flex-col items-center text-center px-6 pt-9">
-      <motion.div className="relative" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }}>
-        <div className="absolute -left-10 -top-4 opacity-50"><Constellation size={110} labels={false} /></div>
-        <Orrery size={230} seed={11} />
+    <div className="flex-1 flex flex-col items-center text-center px-6 pt-10">
+      <motion.div className="relative grid place-items-center" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease }}>
+        <div className="absolute w-48 h-48 rounded-full bg-rigel/[0.06] blur-2xl pointer-events-none" />
+        <Orrery size={220} seed={11} />
       </motion.div>
-      <h1 className="font-serif text-[44px] leading-[0.95] mt-1 tracking-[-0.02em] flex items-center gap-2">
-        <OrionMark className="w-9 h-9" animate />
-        <SplitWords text="Meet Orion," delay={0.3} />
+      <h1 className="font-serif text-[42px] leading-[0.95] mt-2 tracking-[-0.02em] flex items-center gap-2.5">
+        <OrionMark className="w-8 h-8" animate />
+        <SplitWords text="Meet Orion" delay={0.25} />
       </h1>
-      <Rise delay={0.6}>
-        <p className="text-[14px] text-muted mt-2 leading-relaxed">one wallet for Ethereum, Solana, Stellar<br />and every chain you build on.</p>
+      <Rise delay={0.55}>
+        <p className="text-[13.5px] text-muted mt-2.5 leading-relaxed max-w-[280px]">One wallet for Ethereum, Solana, Stellar and every chain you build on.</p>
       </Rise>
-      <Rise delay={0.9} className="w-full mt-auto pb-6 space-y-2.5">
+      <Rise delay={0.8} className="w-full mt-auto pb-6 space-y-2.5">
         <Button variant="primary" size="lg" className="w-full" icon={<Plus size={17} />} onClick={onCreate}>
           Create a new wallet
         </Button>

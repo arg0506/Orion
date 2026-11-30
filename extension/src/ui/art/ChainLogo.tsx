@@ -27,10 +27,12 @@ const BY_FAMILY: Record<Family, Icon> = { evm: NetworkEthereum, solana: NetworkS
 
 export function NetworkLogo({ networkId, family, size = 20, className }: { networkId: string; family: Family; size?: number; className?: string }) {
   const I = BY_NETWORK[networkId] ?? BY_FAMILY[family];
-  return <I size={size} variant="branded" className={className} />;
+  const stellar = family === 'stellar' || networkId.startsWith('stellar:');
+  return <I size={size} variant={stellar ? 'mono' : 'branded'} className={stellar ? `text-ink ${className ?? ''}` : className} />;
 }
 
 export function FamilyLogo({ family, size = 20, className }: { family: Family; size?: number; className?: string }) {
   const I = BY_FAMILY[family];
-  return <I size={size} variant="branded" className={className} />;
+  const stellar = family === 'stellar';
+  return <I size={size} variant={stellar ? 'mono' : 'branded'} className={stellar ? `text-ink ${className ?? ''}` : className} />;
 }
