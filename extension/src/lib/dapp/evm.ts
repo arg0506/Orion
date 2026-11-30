@@ -1,34 +1,15 @@
-import { getAddress, hexToString, isHex, type Hex, decodeFunctionData, parseAbi, formatEther } from 'viem';
+import { getAddress, hexToString, isHex, type Hex, formatEther } from 'viem';
 import type { DappRequest } from '../messages';
 import { ERR, perr, ProviderError } from '../messages';
 import { requestApproval } from '../approvals';
 import { activeNetwork, addresses, allNetworks, broadcastAccounts, getSettings, isPermitted, isUnlocked, keys, revoke, saveSettings, upsertTx } from '../wallet';
 import { evmAdapter, evmClient, evmFees } from '../chains/evm';
+import { explainEvmTransaction, extractTypedDataPermission, type SimulationResult } from '../explain';
 import { ensureConnected, requirePermission } from './connect';
 import { startTracking } from '../tracker';
 
 const SIGNING_UNSUPPORTED = new Set(['eth_sign', 'eth_signTransaction', 'eth_signTypedData', 'eth_signTypedData_v1', 'eth_signTypedData_v3']);
 const hexChain = (id: number) => '0x' + id.toString(16);
-
-/** Recognise common calls so the approval screen can say what a transaction does. */
-const KNOWN = parseAbi([
-  'function transfer(address to, uint256 amount)',
-  'function approve(address spender, uint256 amount)',
-  'function transferFrom(address from, address to, uint256 amount)',
-  'function setApprovalForAll(address operator, bool approved)',
-]);
-
-function describeCall(data?: Hex) {
-  if (!data || data === '0x') return null;
-  try {
-    const d = decodeFunctionData({ abi: KNOWN, data });
-    const args = (d.args ?? []).map((a) => (typeof a === 'bigint' ? a.toString() : String(a)));
-    const warn = d.functionName === 'approve' && BigInt(args[1] ?? 0) > 10n ** 30n ? 'Unlimited token approval: this site could move all of this token.' : d.functionName === 'setApprovalForAll' && args[1] === 'true' ? 'Grants control over every NFT in this collection.' : undefined;
-    return { fn: d.functionName, args, warn };
-  } catch {
-    return { fn: `Contract call ${data.slice(0, 10)}`, args: [], warn: undefined };
-  }
-}
 
 function readableMessage(hex: string) {
   if (!isHex(hex)) return hex;
@@ -109,13 +90,14 @@ export async function handleEvm(req: DappRequest): Promise<unknown> {
     case 'eth_signTypedData_v4': {
       await requirePermission(req);
       const typed = typeof p[1] === 'string' ? JSON.parse(p[1]) : p[1];
+      const permission = extractTypedDataPermission(typed);
       await requestApproval({
         kind: 'signTypedData',
         family: 'evm',
         origin: req.origin,
         favicon: req.favicon,
         networkId: net.id,
-        details: { domain: typed.domain, primaryType: typed.primaryType, message: typed.message },
+        details: { domain: typed.domain, primaryType: typed.primaryType, message: typed.message, permission },
       });
       const k = await keys();
       const { EIP712Domain: _ignored, ...types } = typed.types;
@@ -128,25 +110,60 @@ export async function handleEvm(req: DappRequest): Promise<unknown> {
       const client = evmClient(net);
       const me = (await addresses().catch(() => null))?.evm;
       if (t.from && me && getAddress(t.from) !== me) throw new ProviderError(4100, 'That address is not the connected account');
-      const value = t.value ? BigInt(t.value) : 0n;
+      let value = 0n;
+      let validValue = true;
+      try {
+        value = t.value ? BigInt(t.value) : 0n;
+      } catch {
+        validValue = false;
+      }
       const data = (t.data ?? t.input) as Hex | undefined;
       // Simulate before asking: estimateGas fails with the revert reason if the call would revert.
-      let gas: bigint | undefined = t.gas ? BigInt(t.gas) : undefined;
-      let simulation: { ok: boolean; reason?: string } = { ok: true };
+      let gas: bigint | undefined;
       try {
-        gas = gas ?? (await client.estimateGas({ account: (me ?? t.from) as Hex, to: t.to, value, data }));
-      } catch (e: any) {
-        simulation = { ok: false, reason: e?.shortMessage ?? e?.message ?? 'This transaction is expected to fail' };
+        gas = t.gas ? BigInt(t.gas) : undefined;
+      } catch {
+        gas = undefined;
+      }
+      let simulationResult: SimulationResult = { status: 'passed' };
+      if (!validValue) {
+        simulationResult = { status: 'failed', reason: 'Transaction value could not be parsed' };
+      } else {
+        try {
+          gas = gas ?? (await client.estimateGas({ account: (me ?? t.from) as Hex, to: t.to, value, data }));
+        } catch (e: any) {
+          simulationResult = { status: 'failed', reason: e?.shortMessage ?? e?.message ?? 'This transaction is expected to fail' };
+        }
       }
       const fees = await evmFees(client, 'fast').catch(() => null);
       const estFee = gas && fees ? formatEther(gas * fees.maxFeePerGas) : undefined;
+      const explanation = explainEvmTransaction({
+        to: t.to,
+        from: me ?? t.from,
+        value: validValue ? value : String(t.value),
+        data,
+        network: net.name,
+        symbol: net.symbol,
+        site: req.origin,
+        fee: estFee ? `Up to ${estFee} ${net.symbol}` : undefined,
+      });
       const decision = await requestApproval({
         kind: 'sendTransaction',
         family: 'evm',
         origin: req.origin,
         favicon: req.favicon,
         networkId: net.id,
-        details: { to: t.to ?? '(contract creation)', value: formatEther(value), symbol: net.symbol, call: describeCall(data), gas: gas?.toString(), maxFee: estFee, simulation },
+        details: {
+          explanation,
+          simulationResult,
+          // Keep legacy fields for compatibility
+          to: t.to ?? '(contract creation)',
+          value: validValue ? formatEther(value) : String(t.value ?? '0'),
+          symbol: net.symbol,
+          gas: gas?.toString(),
+          maxFee: estFee,
+          simulation: { ok: simulationResult.status === 'passed', reason: simulationResult.reason },
+        },
       });
       const k = await keys();
       const tracked = await evmAdapter.sendRaw(net, k.evm, { to: t.to, value, data, gas: gas ? (gas * 12n) / 10n : undefined }, decision?.speed === 'normal' ? 'normal' : 'fast');

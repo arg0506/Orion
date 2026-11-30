@@ -4,6 +4,7 @@ import { ERR, perr, ProviderError } from '../messages';
 import { requestApproval } from '../approvals';
 import { activeNetwork, addresses, allNetworks, isPermitted, isUnlocked, keys, revoke, upsertTx } from '../wallet';
 import { solanaAdapter } from '../chains/solana';
+import { explainSolanaTransaction } from '../explain';
 import { ensureConnected, requirePermission } from './connect';
 import { startTracking } from '../tracker';
 
@@ -38,15 +39,29 @@ export async function handleSolana(req: DappRequest): Promise<unknown> {
     case 'signAndSendTransaction': {
       await requirePermission(req);
       const net = await netForChain(p.chain);
-      const bytes = fromB64(p.transaction);
+      let bytes: Uint8Array;
+      try {
+        bytes = fromB64(p.transaction);
+      } catch {
+        throw new ProviderError(-32602, 'Could not read this transaction');
+      }
       let summary;
       try {
         summary = solanaAdapter.describeTransaction(bytes);
       } catch {
         throw new ProviderError(-32602, 'Could not read this transaction');
       }
+      const explanation = explainSolanaTransaction(bytes, { network: net.name, symbol: net.symbol, site: req.origin });
+      const simulationResult = await solanaAdapter.simulateTransactionBytes(net, bytes);
       const send = req.method === 'signAndSendTransaction';
-      await requestApproval({ kind: send ? 'sendTransaction' : 'signTransaction', family: 'solana', origin: req.origin, favicon: req.favicon, networkId: net.id, details: { ...summary, send } });
+      await requestApproval({
+        kind: send ? 'sendTransaction' : 'signTransaction',
+        family: 'solana',
+        origin: req.origin,
+        favicon: req.favicon,
+        networkId: net.id,
+        details: { ...summary, send, explanation, simulationResult },
+      });
       const k = await keys();
       const signed = solanaAdapter.signTransactionBytes(k.solana, bytes);
       if (!send) return { signedTransaction: toB64(signed) };

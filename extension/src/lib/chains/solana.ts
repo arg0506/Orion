@@ -71,6 +71,7 @@ export const solanaAdapter: ChainAdapter<SolanaKeys> & {
   sendSignedBytes(net: Network, signed: Uint8Array, meta: { from: string; origin?: string }): Promise<TrackedTx>;
   signMessage(keys: SolanaKeys, message: Uint8Array): Uint8Array;
   describeTransaction(bytes: Uint8Array): { instructions: number; programs: string[]; transfers: { to: string; sol: string }[] };
+  simulateTransactionBytes(net: Network, bytes: Uint8Array): Promise<{ status: 'passed' | 'failed' | 'unavailable'; reason?: string; unitsConsumed?: string }>;
 } = {
   family: 'solana',
   isValidAddress: isSolanaAddress,
@@ -208,6 +209,29 @@ export const solanaAdapter: ChainAdapter<SolanaKeys> & {
       }
     }
     return { instructions: msg.compiledInstructions.length, programs: [...programs], transfers };
+  },
+
+  async simulateTransactionBytes(net, bytes) {
+    try {
+      const tx = VersionedTransaction.deserialize(bytes);
+      const res = await Promise.race([
+        solanaConnection(net).simulateTransaction(tx, { sigVerify: false, replaceRecentBlockhash: true }),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error('Simulation timed out')), 2500)),
+      ]);
+      if (res.value.err) {
+        return {
+          status: 'failed',
+          reason: typeof res.value.err === 'string' ? res.value.err : JSON.stringify(res.value.err),
+          unitsConsumed: res.value.unitsConsumed !== undefined ? String(res.value.unitsConsumed) : undefined,
+        };
+      }
+      return {
+        status: 'passed',
+        unitsConsumed: res.value.unitsConsumed !== undefined ? String(res.value.unitsConsumed) : undefined,
+      };
+    } catch (e: any) {
+      return { status: 'unavailable', reason: e?.message ?? 'Could not reach RPC to simulate' };
+    }
   },
 };
 

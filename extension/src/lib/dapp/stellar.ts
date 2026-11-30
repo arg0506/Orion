@@ -4,6 +4,7 @@ import { ERR, perr, ProviderError } from '../messages';
 import { requestApproval } from '../approvals';
 import { activeNetwork, addresses, allNetworks, isPermitted, isUnlocked, keys } from '../wallet';
 import { stellarAdapter } from '../chains/stellar';
+import { explainStellarTransaction, type SimulationResult } from '../explain';
 import { ensureConnected, requirePermission } from './connect';
 
 /** Implements the SEP-43 wallet interface for Stellar dapps. */
@@ -33,6 +34,12 @@ export async function handleStellar(req: DappRequest): Promise<unknown> {
         throw new ProviderError(-32602, 'Could not read this transaction XDR');
       }
       const inner = tx instanceof FeeBumpTransaction ? tx.innerTransaction : tx;
+      const networkName = known?.name ?? `Unknown network (${passphrase})`;
+      const explanation = explainStellarTransaction(p.xdr, { passphrase, network: networkName, site: req.origin });
+      const simulationResult: SimulationResult = {
+        status: 'unavailable',
+        reason: 'Pre-sign ledger simulation is not available on Horizon for Stellar transactions.',
+      };
       await requestApproval({
         kind: 'signTransaction',
         family: 'stellar',
@@ -40,7 +47,9 @@ export async function handleStellar(req: DappRequest): Promise<unknown> {
         favicon: req.favicon,
         networkId: known?.id,
         details: {
-          network: known?.name ?? `Unknown network (${passphrase})`,
+          explanation,
+          simulationResult,
+          network: networkName,
           source: inner.source,
           fee: tx.fee,
           memo: inner.memo?.value?.toString(),
